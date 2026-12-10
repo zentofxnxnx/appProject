@@ -1,4 +1,4 @@
-# CVE Monitor
+# App sec
 
 Приложение для поиска и просмотра записей об уязвимостях CVE. Репозиторий является форком [ZentoFXNX/appProject](https://github.com/ZentoFXNX/appProject).
 
