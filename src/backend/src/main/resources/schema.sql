@@ -40,3 +40,24 @@ WHERE last_sync_attempt_at IS NULL AND last_successful_sync_at IS NOT NULL;
 INSERT INTO cve_sync_state (id)
 SELECT 1
 WHERE NOT EXISTS (SELECT 1 FROM cve_sync_state WHERE id = 1);
+
+CREATE TABLE IF NOT EXISTS users (
+    username VARCHAR(50) NOT NULL PRIMARY KEY,
+    password VARCHAR(500) NOT NULL,
+    enabled BOOLEAN NOT NULL,
+    credential_version BIGINT NOT NULL DEFAULT 0
+);
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS credential_version BIGINT NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS authorities (
+    username VARCHAR(50) NOT NULL,
+    authority VARCHAR(50) NOT NULL,
+    CONSTRAINT fk_authorities_users FOREIGN KEY (username) REFERENCES users (username) ON DELETE CASCADE,
+    CONSTRAINT uq_authorities UNIQUE (username, authority)
+);
+
+UPDATE authorities
+SET authority = 'ROLE_USER'
+WHERE authority = 'ROLE_ANALYST';

@@ -92,6 +92,31 @@ struct CVESyncStatus: Decodable {
     let lastSyncRecordCount: Int
 }
 
+struct AuthenticatedUser: Decodable, Equatable {
+    let username: String
+    let roles: [String]
+
+    var isAdmin: Bool {
+        roles.contains("ADMIN")
+    }
+
+    var roleDescription: String {
+        roles.joined(separator: ", ")
+    }
+}
+
+struct LoginResponse: Decodable {
+    let accessToken: String
+    let tokenType: String
+    let expiresAt: String
+    let username: String
+    let roles: [String]
+
+    var user: AuthenticatedUser {
+        AuthenticatedUser(username: username, roles: roles)
+    }
+}
+
 enum TerminalPalette {
     #if canImport(UIKit)
     static let background = Color(uiColor: .systemGroupedBackground)
