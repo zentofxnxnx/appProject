@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# Java / Maven
+**/target/
+**/data/
+*.class
+
+# Xcode / Swift
+**/DerivedData/
+**/xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+**/.build/
+
+# Logs
+*.log
