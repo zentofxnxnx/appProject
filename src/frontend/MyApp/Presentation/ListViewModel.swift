@@ -12,6 +12,7 @@ final class CVEListViewModel: ObservableObject {
     @Published private(set) var lastSyncDescription: String?
 
     private let repository: any CVERepository
+    let canViewSyncStatus: Bool
     private let pageSize = 100
     private var currentPage = 0
     private var hasNextPage = false
@@ -22,8 +23,9 @@ final class CVEListViewModel: ObservableObject {
     private var activeRequestID = UUID()
     private var syncMonitor: Task<Void, Never>?
 
-    init(repository: any CVERepository = CVEAPIClient()) {
-        self.repository = repository
+    init(repository: (any CVERepository)? = nil, canViewSyncStatus: Bool = true) {
+        self.repository = repository ?? CVEAPIClient()
+        self.canViewSyncStatus = canViewSyncStatus
     }
 
     var canLoadMore: Bool {
@@ -142,6 +144,7 @@ final class CVEListViewModel: ObservableObject {
     }
 
     private func refreshSyncStatus() async {
+        guard canViewSyncStatus else { return }
         do {
             let status = try await repository.fetchSyncStatus()
             apply(status)

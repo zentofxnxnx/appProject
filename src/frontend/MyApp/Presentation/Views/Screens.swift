@@ -26,10 +26,22 @@ struct CVEListScreen: View {
     let onSelectRecord: (CVERecord) -> Void
 
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var viewModel = CVEListViewModel()
+    @StateObject private var viewModel: CVEListViewModel
     @State private var searchText = ""
     @State private var selectedSeverity: CVESeverity?
     @State private var sortOrder: CVESortOrder = .newestFirst
+
+    init(
+        repository: any CVERepository,
+        canViewSyncStatus: Bool,
+        onSelectRecord: @escaping (CVERecord) -> Void
+    ) {
+        self.onSelectRecord = onSelectRecord
+        _viewModel = StateObject(wrappedValue: CVEListViewModel(
+            repository: repository,
+            canViewSyncStatus: canViewSyncStatus
+        ))
+    }
 
     private var filteredRecords: [CVERecord] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -65,11 +77,12 @@ struct CVEListScreen: View {
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Источник: CVE.org")
-                    if viewModel.isSyncing {
-                        Text("Обновление на сервере · сохранённые записи доступны")
-                    } else if let lastSyncDescription = viewModel.lastSyncDescription {
-                        Text("Синхронизировано: \(lastSyncDescription)")
+                    if viewModel.canViewSyncStatus {
+                        if viewModel.isSyncing {
+                            Text("Обновление на сервере · сохранённые записи доступны")
+                        } else if let lastSyncDescription = viewModel.lastSyncDescription {
+                            Text("Синхронизировано: \(lastSyncDescription)")
+                        }
                     }
                 }
                 .font(.system(size: 12))
@@ -329,7 +342,6 @@ struct CVEDetailScreen: View {
                     VStack(spacing: 0) {
                         CVEDetailField(label: "Продукт", value: record.affected)
                         CVEDetailField(label: "Опубликовано", value: record.publishedAt ?? record.date)
-                        CVEDetailField(label: "Источник", value: "CVE.org", link: record.sourceURL)
                     }
                     .padding(.horizontal, 16)
                     .background(TerminalPalette.surface)

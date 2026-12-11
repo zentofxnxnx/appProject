@@ -5,13 +5,59 @@ struct CVEAPIClient: CVERepository {
     private static let cveIDPattern = /^CVE-\d{4}-\d{4,}$/
 
     private let session: URLSession
+    private let accessToken: String?
+    private let onUnauthorized: (@MainActor () -> Void)?
 
-    init(session: URLSession = .shared) {
+    init(
+        accessToken: String? = nil,
+        session: URLSession = .shared,
+        onUnauthorized: (@MainActor () -> Void)? = nil
+    ) {
         self.session = session
+        self.accessToken = accessToken
+        self.onUnauthorized = onUnauthorized
     }
 
     static func isValidID(_ id: String) -> Bool {
         id.uppercased().wholeMatch(of: cveIDPattern) != nil
+    }
+
+    func login(username: String, password: String) async throws -> LoginResponse {
+        guard let endpoint = makeEndpoint(path: ["auth", "login"]) else {
+            throw CVEAPIError.invalidConfiguration
+        }
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(LoginRequestBody(
+            username: username,
+            password: password
+        ))
+        let data = try await data(for: request, requiresAuthentication: false)
+        return try JSONDecoder().decode(LoginResponse.self, from: data)
+    }
+
+    func currentUser() async throws -> AuthenticatedUser {
+        guard let endpoint = makeEndpoint(path: ["auth", "me"]) else {
+            throw CVEAPIError.invalidConfiguration
+        }
+        let data = try await data(for: URLRequest(url: endpoint))
+        return try JSONDecoder().decode(AuthenticatedUser.self, from: data)
+    }
+
+    func createUser(username: String, password: String, role: String) async throws {
+        guard let endpoint = makeEndpoint(path: ["admin", "users"]) else {
+            throw CVEAPIError.invalidConfiguration
+        }
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(CreateUserRequestBody(
+            username: username,
+            password: password,
+            role: role
+        ))
+        _ = try await data(for: request)
     }
 
     func fetchPage(
@@ -42,7 +88,7 @@ struct CVEAPIClient: CVERepository {
             throw CVEAPIError.invalidConfiguration
         }
 
-        let data = try await data(from: url)
+        let data = try await data(for: URLRequest(url: url))
         let response = try JSONDecoder().decode(CVEPageDTO.self, from: data)
         return CVEPage(
             records: response.records.map(\.record),
@@ -61,7 +107,7 @@ struct CVEAPIClient: CVERepository {
             throw CVEAPIError.invalidConfiguration
         }
 
-        let data = try await data(from: endpoint.appendingPathComponent(normalizedID))
+        let data = try await data(for: URLRequest(url: endpoint.appendingPathComponent(normalizedID)))
         return try JSONDecoder().decode(CVERecordDTO.self, from: data).record
     }
 
@@ -69,11 +115,11 @@ struct CVEAPIClient: CVERepository {
         guard let endpoint = makeEndpoint() else {
             throw CVEAPIError.invalidConfiguration
         }
-        let data = try await data(from: endpoint.appendingPathComponent("sync/status"))
+        let data = try await data(for: URLRequest(url: endpoint.appendingPathComponent("sync/status")))
         return try JSONDecoder().decode(CVESyncStatus.self, from: data)
     }
 
-    private func makeEndpoint() -> URL? {
+    private func makeEndpoint(path: [String] = []) -> URL? {
         let configuredURL = Bundle.main.object(forInfoDictionaryKey: "CVEAPIBaseURL") as? String
             ?? Self.defaultBaseURL
         guard let url = URL(string: configuredURL),
@@ -81,16 +127,37 @@ struct CVEAPIClient: CVERepository {
               url.host != nil else {
             return nil
         }
-        return url
+        guard !path.isEmpty else { return url }
+        return path.reduce(url.deletingLastPathComponent()) { endpoint, component in
+            endpoint.appendingPathComponent(component)
+        }
     }
 
-    private func data(from url: URL) async throws -> Data {
-        let (data, response) = try await session.data(from: url)
+    private func data(
+        for originalRequest: URLRequest,
+        requiresAuthentication: Bool = true
+    ) async throws -> Data {
+        var request = originalRequest
+        if requiresAuthentication {
+            guard let accessToken, !accessToken.isEmpty else {
+                throw CVEAPIError.unauthorized
+            }
+            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        }
+
+        let (data, response) = try await session.data(for: request)
         guard let response = response as? HTTPURLResponse else {
             throw CVEAPIError.invalidResponse
         }
         guard (200...299).contains(response.statusCode) else {
             let apiError = try? JSONDecoder().decode(CVEAPIErrorResponse.self, from: data)
+            if response.statusCode == 401 {
+                if requiresAuthentication {
+                    onUnauthorized?()
+                } else {
+                    throw CVEAPIError.invalidCredentials
+                }
+            }
             throw CVEAPIError.server(
                 statusCode: response.statusCode,
                 message: apiError?.message
@@ -98,6 +165,17 @@ struct CVEAPIClient: CVERepository {
         }
         return data
     }
+}
+
+private struct LoginRequestBody: Encodable {
+    let username: String
+    let password: String
+}
+
+private struct CreateUserRequestBody: Encodable {
+    let username: String
+    let password: String
+    let role: String
 }
 
 private struct CVERecordDTO: Decodable {
@@ -209,6 +287,8 @@ private enum CVEAPIError: LocalizedError {
     case invalidCVEID
     case invalidConfiguration
     case invalidResponse
+    case unauthorized
+    case invalidCredentials
     case server(statusCode: Int, message: String?)
 
     var errorDescription: String? {
@@ -219,6 +299,14 @@ private enum CVEAPIError: LocalizedError {
             "Некорректно настроен адрес CVE backend."
         case .invalidResponse:
             "Backend вернул некорректный ответ."
+        case .unauthorized:
+            "Войдите в приложение, чтобы продолжить."
+        case .invalidCredentials:
+            "Неверный логин или пароль."
+        case .server(statusCode: 401, _):
+            "Токен истёк или учётная запись удалена. Войдите снова."
+        case .server(statusCode: 403, _):
+            "У вашей учётной записи нет доступа к этой функции."
         case let .server(statusCode, message):
             message ?? "Ошибка backend: HTTP \(statusCode)."
         }

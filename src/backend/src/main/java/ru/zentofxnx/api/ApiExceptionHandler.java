@@ -3,6 +3,7 @@ package ru.zentofxnx.api;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ru.zentofxnx.application.exception.NotFoundException;
@@ -11,6 +12,12 @@ import ru.zentofxnx.application.exception.InvalidIdException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiError> handleAuthenticationFailure(AuthenticationException exception) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new ApiError("INVALID_CREDENTIALS", "Username or password is incorrect"));
+    }
+
     @ExceptionHandler(InvalidIdException.class)
     public ResponseEntity<ApiError> handleInvalidId(InvalidIdException exception) {
         return ResponseEntity.badRequest()
@@ -27,6 +34,12 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handleInvalidRequest(IllegalArgumentException exception) {
         return ResponseEntity.badRequest()
                 .body(new ApiError("INVALID_REQUEST", exception.getMessage()));
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ApiError> handleOperationConflict(IllegalStateException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError("OPERATION_NOT_ALLOWED", exception.getMessage()));
     }
 
     @ExceptionHandler(NotFoundException.class)
