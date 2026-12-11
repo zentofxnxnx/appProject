@@ -1,0 +1,22 @@
+flowchart TB
+    USER["Пользователь<br/>роль USER"]
+    ADMIN["Администратор<br/>роль ADMIN"]
+
+    subgraph APP["Система App sec"]
+        CLIENT["Нативный SwiftUI frontend<br/>Xcode"]
+        BACKEND["Spring Boot backend<br/>REST API :8080"]
+    end
+
+    subgraph STORAGE["Хранение"]
+        H2[("H2<br/>CVEs · users · sync state")]
+    end
+
+    CVEORG["CVE.org API<br/>точечное чтение CVE"]
+    DATASET["CVEProject cvelistV5<br/>GitHub delta log + JSON"]
+
+    USER --> CLIENT
+    ADMIN --> CLIENT
+    CLIENT -->|"REST / JSON<br/>Bearer JWT"| BACKEND
+    BACKEND -->|"JDBC"| H2
+    BACKEND -->|"GET CVE по ID"| CVEORG
+    BACKEND -->|"delta log и записи"| DATASET

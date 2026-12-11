@@ -1,0 +1,36 @@
+erDiagram
+    USERS ||--o{ AUTHORITIES : has
+
+    CVE_RECORDS {
+        varchar id PK
+        varchar title
+        varchar summary
+        varchar severity
+        double cvss_score
+        date published_date
+        timestamp published_at
+        varchar affected
+        varchar source_url
+        timestamp last_modified_at
+    }
+
+    CVE_SYNC_STATE {
+        int id PK
+        timestamp last_successful_sync_at
+        timestamp last_sync_attempt_at
+        varchar delta_log_etag
+        varchar last_error
+        int last_sync_record_count
+    }
+
+    USERS {
+        varchar username PK
+        varchar password
+        boolean enabled
+        bigint credential_version
+    }
+
+    AUTHORITIES {
+        varchar username FK
+        varchar authority
+    }

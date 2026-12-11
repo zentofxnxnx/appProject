@@ -1,0 +1,28 @@
+sequenceDiagram
+    actor User as Пользователь
+    participant Client as SwiftUI client
+    participant API as AuthenticationController
+    participant Auth as AuthenticationManager
+    participant Users as JdbcUserDetailsManager
+    participant DB as H2
+    participant JWT as JwtTokenService
+
+    User->>Client: Ввод username и password
+    Client->>API: POST /api/v1/auth/login
+    API->>Auth: authenticate(credentials)
+    Auth->>Users: loadUserByUsername(username)
+    Users->>DB: SELECT users + authorities
+    DB-->>Users: BCrypt hash и роли
+    Users-->>Auth: UserDetails
+    Auth->>Auth: Сверить пароль через BCrypt
+    alt Credentials корректны
+        Auth-->>API: Authentication
+        API->>JWT: create(authentication)
+        JWT->>DB: Прочитать credential_version
+        DB-->>JWT: Текущая версия
+        JWT-->>API: Подписанный access JWT (HS256)
+        API-->>Client: 200 + token, expiresAt, username, roles
+        Client->>Client: Сохранить access token в Keychain
+    else Credentials неверны
+        API-->>Client: 401 INVALID_CREDENTIALS
+    end

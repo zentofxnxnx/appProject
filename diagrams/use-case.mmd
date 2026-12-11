@@ -1,0 +1,27 @@
+flowchart LR
+    USER([Пользователь USER])
+    ADMIN([Администратор ADMIN])
+
+    subgraph APP["App sec"]
+        LOGIN([Войти])
+        LIST([Просматривать каталог CVE])
+        SEARCH([Искать и фильтровать CVE])
+        DETAILS([Открыть CVE по ID])
+        ACCOUNT([Проверить свою учётную запись])
+        USERS([Создавать и управлять пользователями])
+        SYNC([Просматривать статус синхронизации])
+    end
+
+    USER --> LOGIN
+    USER --> LIST
+    USER --> SEARCH
+    USER --> DETAILS
+    USER --> ACCOUNT
+
+    ADMIN --> LOGIN
+    ADMIN --> LIST
+    ADMIN --> SEARCH
+    ADMIN --> DETAILS
+    ADMIN --> ACCOUNT
+    ADMIN --> USERS
+    ADMIN --> SYNC
