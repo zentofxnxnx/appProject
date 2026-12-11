@@ -1,0 +1,10 @@
+.git
+.github
+.venv
+.env
+.env.*
+**/.DS_Store
+src/backend/.env
+src/backend/data/
+src/backend/target/
+src/frontend/
