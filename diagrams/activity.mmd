@@ -1,0 +1,21 @@
+flowchart TD
+    START([Запрос GET /api/v1/cves/:id])
+    NORMALIZE[Нормализовать CVE ID]
+    SYNC[Запросить синхронизацию, если наступил срок]
+    LOOKUP[(Найти запись в H2)]
+    FOUND{Запись найдена?}
+    RETURN_CACHED[Вернуть сохранённую запись]
+    FETCH[Запросить CVE.org API]
+    VALID{Источник вернул запись?}
+    SAVE[(Сохранить запись в H2)]
+    RETURN_SOURCE[Вернуть полученную запись]
+    NOT_FOUND[Вернуть 404]
+    ERROR[Преобразовать ошибку upstream в 502]
+    END([Ответ клиенту])
+
+    START --> NORMALIZE --> SYNC --> LOOKUP --> FOUND
+    FOUND -->|Да| RETURN_CACHED --> END
+    FOUND -->|Нет| FETCH --> VALID
+    VALID -->|Да| SAVE --> RETURN_SOURCE --> END
+    VALID -->|Нет, 404| NOT_FOUND --> END
+    VALID -->|Сетевая или upstream ошибка| ERROR --> END

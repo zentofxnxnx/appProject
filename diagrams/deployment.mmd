@@ -1,0 +1,19 @@
+flowchart TB
+    subgraph HOST["Mac разработчика"]
+        XCODE["Xcode<br/>SwiftUI frontend"]
+        LOOPBACK["Host port :8080"]
+
+        subgraph DOCKER["Docker Desktop / Compose"]
+            BACKEND["backend container<br/>Spring Boot + JRE 25"]
+            VOLUME[("backend-data<br/>named volume")]
+        end
+
+        XCODE -->|"HTTP :8080"| LOOPBACK
+        LOOPBACK -->|"port mapping 8080:8080"| BACKEND
+        BACKEND -->|"H2 file /app/data"| VOLUME
+    end
+
+    CVEORG["CVE.org API"]
+    GITHUB["GitHub<br/>CVEProject/cvelistV5"]
+    BACKEND -->|"HTTPS"| CVEORG
+    BACKEND -->|"HTTPS"| GITHUB

@@ -1,0 +1,14 @@
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Checking: запрос каталога
+    Checking --> Idle: интервал ещё не истёк
+    Checking --> Running: claim получен
+    Running --> Fetching: delta log изменился
+    Running --> Succeeded: upstream вернул 304
+    Fetching --> Persisting: записи проверены и разобраны
+    Persisting --> Succeeded: транзакция сохранена
+    Running --> Failed: ошибка upstream или обработки
+    Fetching --> Failed: ошибка загрузки или разбора
+    Persisting --> Failed: ошибка записи
+    Succeeded --> Idle: running = false
+    Failed --> Idle: записать last_error, running = false

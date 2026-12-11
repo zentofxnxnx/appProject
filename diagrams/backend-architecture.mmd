@@ -1,0 +1,23 @@
+flowchart LR
+    CLIENT["SwiftUI client"]
+
+    subgraph BACKEND["Spring Boot backend"]
+        API["api<br/>REST controllers · DTO"]
+        APP["application<br/>use cases"]
+        DOMAIN["domain<br/>models · ports"]
+        INFRA["infrastructure<br/>adapters"]
+        CONFIG["config<br/>Spring wiring · Security"]
+
+        API --> APP
+        APP --> DOMAIN
+        INFRA -. implements ports .-> DOMAIN
+        CONFIG -. configures .-> API
+        CONFIG -. configures .-> INFRA
+    end
+
+    DB[("H2<br/>JdbcTemplate")]
+    UPSTREAM["CVE.org API<br/>cvelistV5"]
+
+    CLIENT -->|"REST / JSON"| API
+    INFRA --> DB
+    INFRA --> UPSTREAM
